@@ -18,4 +18,16 @@ pyproject.toml
 docs/*
 __pycache__
 
+Claude outputs/*
+datasets/*
 
+kaggle/*
+*.pyc
+
+Testing_kaggle.ipynb
+Жукова_ИУ833М_отчет_курсовая_Глубокое_обучение.docx
+Отчет_курсовая_Глубокое_обучение — копия.docx
+
+Отчет_курсовая_Глубокое_обучение.docx
+
+deepteam_attack/*

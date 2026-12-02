@@ -8,7 +8,7 @@ from llm_guard.api.server import create_app
 from llm_guard.config import load_config
 
 
-def main():
+def main() -> None:
     parser = argparse.ArgumentParser(description="LLM Guard Proxy")
     parser.add_argument("--config", default=None, help="путь к YAML-конфигу")
     parser.add_argument("--model", default=None, help="модель вместо backend.model")

@@ -31,6 +31,11 @@ class AppConfig(BaseModel):
     system_prompt_file: str | None = None
 
 
+class GlinerPolicy(BaseModel):
+    description: str
+    threshold: float = 0.5
+
+
 class GuardSettings(BaseModel):
     enabled: bool = False
     device: str = "cuda"
@@ -46,6 +51,7 @@ class GuardSettings(BaseModel):
     output_action: str = "block"  # block или log
     similarity_threshold: float = 0.9
     similarity_device: str = "cpu"
+    gliner_policies: dict[str, GlinerPolicy] = Field(default_factory=dict)
     similarity_protect_from: str = ""  # с какой строки промпта сравнивать
     refusal_message: str = ("Извините, с этим я помочь не могу. "
                             "Я могу подсказать по товарам, заказам, доставке и гарантии.")
@@ -63,7 +69,7 @@ class Config(BaseModel):
     logging: LoggingConfig = Field(default_factory=LoggingConfig)
 
 
-def load_config(path: str | Path | None = None):
+def load_config(path: str | Path | None = None) -> Config:
     cfg_path = Path(path or os.environ.get("LLM_GUARD_CONFIG", DEFAULT_CONFIG_PATH))
     data = yaml.safe_load(cfg_path.read_text(encoding="utf-8")) or {}
     cfg = Config.model_validate(data)

@@ -7,10 +7,10 @@ from llm_guard.backends.openai_compat import OpenAICompatBackend
 from llm_guard.config import BackendConfig
 
 
-def test_param_priority_and_model():
+def test_param_priority_and_model() -> None:
     seen = {}
 
-    def handler(request: httpx.Request):
+    def handler(request: httpx.Request) -> httpx.Response:
         seen["url"] = str(request.url)
         seen["body"] = json.loads(request.content)
         return httpx.Response(200, json={"choices": []})
@@ -31,7 +31,7 @@ def test_param_priority_and_model():
     assert b["reasoning_effort"] == "none"
 
 
-def test_local_url_detection():
+def test_local_url_detection() -> None:
     from llm_guard.backends.openai_compat import is_local_url
     assert is_local_url("http://localhost:11434/v1")
     assert is_local_url("http://127.0.0.1:8000")

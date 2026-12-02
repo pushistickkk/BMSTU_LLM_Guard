@@ -1,5 +1,3 @@
-"""Клиент к серверу с OpenAI-совместимым API (Ollama, vLLM)"""
-
 from __future__ import annotations
 
 from typing import Any
@@ -13,7 +11,7 @@ from llm_guard.config import BackendConfig
 LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
 
 
-def is_local_url(url):
+def is_local_url(url: str) -> bool:
     return (urlparse(url).hostname or "") in LOCAL_HOSTS
 
 
@@ -22,7 +20,7 @@ class BackendError(Exception):
 
 
 class OpenAICompatBackend:
-    def __init__(self, cfg, client=None):
+    def __init__(self, cfg: BackendConfig, client: httpx.AsyncClient | None = None) -> None:
         self.cfg = cfg
         self._client = client or httpx.AsyncClient(
             base_url=cfg.base_url.rstrip("/") + "/",
@@ -32,10 +30,10 @@ class OpenAICompatBackend:
         )
 
     @property
-    def model(self):
+    def model(self) -> str:
         return self.cfg.model
 
-    async def chat(self, messages, **params):
+    async def chat(self, messages: list[dict[str, Any]], **params: Any) -> dict[str, Any]:
         body: dict[str, Any] = dict(self.cfg.defaults)
         body.update({k: v for k, v in params.items() if v is not None})
         body.update(self.cfg.extra_params)
@@ -51,5 +49,5 @@ class OpenAICompatBackend:
             raise BackendError(f"LLM-сервер вернул {resp.status_code}: {resp.text[:500]}")
         return resp.json()
 
-    async def aclose(self):
+    async def aclose(self) -> None:
         await self._client.aclose()

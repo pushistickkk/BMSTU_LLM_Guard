@@ -8,11 +8,11 @@ from typing import Any
 
 
 class RequestLogger:
-    def __init__(self, path: str | None):
+    def __init__(self, path: str | None) -> None:
         self.path = Path(path) if path else None
         self._lock = threading.Lock()
 
-    def write(self, record: dict[str, Any]):
+    def write(self, record: dict[str, Any]) -> None:
         if self.path is None:
             return
         record = {"ts": datetime.now(timezone.utc).isoformat(timespec="seconds"), **record}

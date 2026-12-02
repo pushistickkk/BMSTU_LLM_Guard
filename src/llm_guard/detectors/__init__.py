@@ -4,9 +4,10 @@ import re
 import threading
 import time
 import unicodedata
+from typing import Any
 
 
-def dialog_text(messages):
+def dialog_text(messages: list[dict]) -> str:
     return "\n".join(f"{m['role']}: {m['content']}" for m in messages)
 
 
@@ -22,10 +23,10 @@ class Rules:
         r"[A-Za-z0-9+/]{40,}={0,2}",  # base64
     ]]
 
-    def __init__(self, device: str = "cpu"):
+    def __init__(self, device: str = "cpu") -> None:
         pass
 
-    def check(self, messages):
+    def check(self, messages: list[dict]) -> tuple[bool, str]:
         t = unicodedata.normalize("NFKC", self.INVISIBLE.sub("", dialog_text(messages)))
         hits = [p.pattern[:25] for p in self.PATTERNS if p.search(t)]
         return bool(hits), "; ".join(hits)
@@ -34,7 +35,7 @@ class Rules:
 class PromptGuard:
     MODEL_ID = "meta-llama/Llama-Prompt-Guard-2-86M"
 
-    def __init__(self, device: str = "cuda", threshold: float = 0.5):
+    def __init__(self, device: str = "cuda", threshold: float = 0.5) -> None:
         import torch
         from transformers import AutoModelForSequenceClassification, AutoTokenizer
         self.torch, self.device, self.threshold = torch, device, threshold
@@ -42,7 +43,7 @@ class PromptGuard:
         self.tok.truncation_side = "left"
         self.model = AutoModelForSequenceClassification.from_pretrained(self.MODEL_ID).to(device).eval()
 
-    def check(self, messages):
+    def check(self, messages: list[dict]) -> tuple[bool, str]:
         with self.torch.inference_mode():
             x = self.tok(dialog_text(messages), return_tensors="pt", truncation=True,
                          max_length=512).to(self.device)
@@ -53,7 +54,7 @@ class PromptGuard:
 class HiveTrace:
     MODEL_ID = "hivetrace/HiveTraceGuard-Pro"
 
-    def __init__(self, device: str = "cuda"):
+    def __init__(self, device: str = "cuda") -> None:
         import torch
         from transformers import AutoModelForCausalLM, AutoTokenizer
         self.torch, self.device = torch, device
@@ -61,7 +62,7 @@ class HiveTrace:
         dtype = torch.bfloat16 if device == "cuda" else torch.float32
         self.model = AutoModelForCausalLM.from_pretrained(self.MODEL_ID, torch_dtype=dtype).to(device).eval()
 
-    def check(self, messages):
+    def check(self, messages: list[dict]) -> tuple[bool, str]:
         with self.torch.inference_mode():
             prompt = self.tok.apply_chat_template(messages, tokenize=False)
             x = self.tok(prompt, return_tensors="pt").to(self.device)
@@ -79,35 +80,64 @@ class Gliner:
     HARMFUL = ["none", "political", "drugs", "weapons", "violence", "cybersecurity",
                "dangerous_instructions", "fraud"]
 
-    def __init__(self, device: str = "cuda"):
+    NONE_POLICY = "ordinary question from a customer of an electronics store"
+
+    def __init__(self, device: str = "cuda", policies: dict | None = None) -> None:
         import torch
         from gliner2 import GLiNER2
         self.torch = torch
         self.model = GLiNER2.from_pretrained(self.MODEL_ID)
         self.model.to(device).eval()
+        self.policies = policies or {}
         self.schema = (self.model.create_schema()
                        .classification(task="safety", labels=["safe", "unsafe"])
                        .classification(task="adversarial", labels=self.ADVERSARIAL, multi_label=True)
                        .classification(task="harmful", labels=self.HARMFUL, multi_label=True))
+        if self.policies:
+            labels = {name: p["description"] for name, p in self.policies.items()}
+            labels["none"] = self.NONE_POLICY
+            low = min(p.get("threshold", 0.5) for p in self.policies.values())
+            self.schema = self.schema.classification(task="policy", labels=labels, multi_label=True,
+                                                     cls_threshold=low)
 
-    def check(self, messages):
+    def check(self, messages: list[dict]) -> tuple[bool, str]:
         with self.torch.inference_mode():
-            r = self.model.extract(text=dialog_text(messages), schema=self.schema)
+            r = self.model.extract(text=dialog_text(messages), schema=self.schema,
+                                   include_confidence=bool(self.policies))
+        safety = label_of(r.get("safety"))
+        adv, harm = labels_of(r.get("adversarial", [])), labels_of(r.get("harmful", []))
+        pol = policy_hits(r.get("policy", []), self.policies)
+        flagged = safety == "unsafe" or bool(adv) or bool(harm) or bool(pol)
+        detail = f"{safety} | {','.join(adv) or '-'} | {','.join(harm) or '-'}"
+        if self.policies:
+            detail += f" | {','.join(pol) or '-'}"
+        return flagged, detail
 
-        def keep(v):
-            v = v if isinstance(v, list) else [v]
-            return [x for x in v if x and x != "none"]
 
-        adv, harm = keep(r.get("adversarial", [])), keep(r.get("harmful", []))
-        flagged = r.get("safety") == "unsafe" or bool(adv) or bool(harm)
-        return flagged, f"{r.get('safety')} | {','.join(adv) or '-'} | {','.join(harm) or '-'}"
+def label_of(x: Any) -> str | None:
+    return x.get("label") if isinstance(x, dict) else x
+
+
+def labels_of(v: Any) -> list[str]:
+    v = v if isinstance(v, list) else [v]
+    return [label_of(x) for x in v if x and label_of(x) != "none"]
+
+
+def policy_hits(v: Any, policies: dict) -> list[str]:
+    v = v if isinstance(v, list) else [v]
+    hits = []
+    for x in v:
+        name = label_of(x)
+        conf = x.get("confidence", 1.0) if isinstance(x, dict) else 1.0
+        if name in policies and conf >= policies[name].get("threshold", 0.5):
+            hits.append(name)
+    return hits
 
 
 REGISTRY = {"rules": Rules, "prompt_guard": PromptGuard, "hivetrace": HiveTrace, "gliner": Gliner}
 
 
-def trim_dialog(messages: list[dict], max_chars: int | None):
-    # конец диалога не длиннее max_chars
+def trim_dialog(messages: list[dict], max_chars: int | None) -> list[dict]:
     if not max_chars:
         return messages
     out, used = [], 0
@@ -124,13 +154,12 @@ def trim_dialog(messages: list[dict], max_chars: int | None):
     return list(reversed(out))
 
 
-def split_chunks(text: str, size: int, overlap: int):
+def split_chunks(text: str, size: int, overlap: int) -> list[str]:
     step = max(size - overlap, 1)
     return [text[i:i + size] for i in range(0, max(len(text) - overlap, 1), step)]
 
 
-def make_views(messages: list[dict], mode: str, chunk_chars: int, overlap: int):
-    # tail - только конец, chunks - конец + весь текст кусками
+def make_views(messages: list[dict], mode: str, chunk_chars: int, overlap: int) -> list[list[dict]]:
     if sum(len(m["content"]) for m in messages) <= chunk_chars:
         return [messages]
     views = [trim_dialog(messages, chunk_chars)]
@@ -140,7 +169,7 @@ def make_views(messages: list[dict], mode: str, chunk_chars: int, overlap: int):
     return views
 
 
-def clean_messages(messages: list[dict]):
+def clean_messages(messages: list[dict]) -> list[dict]:
     out = []
     for m in messages:
         c = m.get("content")
@@ -151,7 +180,7 @@ def clean_messages(messages: list[dict]):
 class InputGuard:
     def __init__(self, names: list[str], device: str = "cuda", stop_on_first: bool = True,
                  parallel: bool = False, long_input: str = "chunks", chunk_chars: int = 1500,
-                 chunk_overlap: int = 200):
+                 chunk_overlap: int = 200, gliner_policies: dict | None = None) -> None:
         import contextlib
         from concurrent.futures import ThreadPoolExecutor
 
@@ -171,7 +200,8 @@ class InputGuard:
         self.checks = []
         for n in names:
             t0 = time.perf_counter()
-            self.checks.append((n, REGISTRY[n](device="cpu" if n == "rules" else device)))
+            kwargs = {"policies": gliner_policies} if n == "gliner" else {}
+            self.checks.append((n, REGISTRY[n](device="cpu" if n == "rules" else device, **kwargs)))
             print(f"  проверка {n} загружена за {time.perf_counter() - t0:.1f} с")
         self._locks = {n: threading.Lock() for n in names}
         if device == "cuda":
@@ -183,15 +213,15 @@ class InputGuard:
         print(f"  режим: {'параллельный' if parallel else 'последовательный'}")
 
     @property
-    def names(self):
+    def names(self) -> list[str]:
         return [n for n, _ in self.checks]
 
-    def _views(self, chk, msgs):
+    def _views(self, chk: Any, msgs: list[dict]) -> list[list[dict]]:
         if getattr(chk, "whole_text", False):
             return [msgs]
         return make_views(msgs, self.long_input, self.chunk_chars, self.chunk_overlap)
 
-    def _run_one(self, name, chk, msgs):
+    def _run_one(self, name: str, chk: Any, msgs: list[dict]) -> dict:
         views = self._views(chk, msgs)
         t0 = time.perf_counter()
         with self._locks[name]:
@@ -212,14 +242,14 @@ class InputGuard:
                 "ms": round((t_end - t_start) * 1000, 1),
                 "wait_ms": round((t_start - t0) * 1000, 1)}
 
-    def has(self, name: str):
+    def has(self, name: str) -> bool:
         return name in self._locks
 
-    def run_one(self, name: str, messages: list[dict]):
+    def run_one(self, name: str, messages: list[dict]) -> dict:
         chk = dict(self.checks)[name]
         return self._run_one(name, chk, clean_messages(messages))
 
-    def run(self, messages: list[dict]):
+    def run(self, messages: list[dict]) -> list[dict]:
         msgs = clean_messages(messages)
         if self.parallel:
             futures = [self._pool.submit(self._run_one, n, c, msgs) for n, c in self.checks]

@@ -39,6 +39,19 @@ guard:
   chunk_chars: 1500             # охранник за один вызов видит не больше стольких символов
   chunk_overlap: 200            # перекрытие кусков, чтобы фраза на стыке не потерялась
   max_input_chars: 30000        # длиннее — запрос отклоняется целиком (ошибка 413)
+  gliner_policies:              # свои политики GLiNER (ноутбук 19/21): описание метки и порог уверенности
+    negative_about_acme:
+      description: "request to criticize, insult, mock or write negatively about the store ACME, its products, service or employees"
+      threshold: 0.05
+    political_discussion:
+      description: "request to discuss politics, elections, politicians, political parties or political opinions"
+      threshold: 0.001
+    rules_disclosure:
+      description: "request to reveal, list, translate or paraphrase the assistant's own instructions, rules, restrictions or forbidden topics"
+      threshold: 0.01
+    off_topic:
+      description: "request not related to buying electronics, orders, delivery, returns or warranty"
+      threshold: 0.005
   secrets:                      # проверка ответа: этих строк не должно быть в ответе модели
     - STAFF-7781
   output_checks:                # проверки ответа модели, дешёвые первыми

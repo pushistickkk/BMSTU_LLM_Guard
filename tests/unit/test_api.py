@@ -1,3 +1,5 @@
+from typing import Any
+
 from fastapi.testclient import TestClient
 
 from llm_guard.api.server import create_app
@@ -7,11 +9,11 @@ from llm_guard.config import Config
 
 class FakeBackend:
 
-    def __init__(self, fail: bool = False):
+    def __init__(self, fail: bool = False) -> None:
         self.fail = fail
         self.calls = []
 
-    async def chat(self, messages, **params):
+    async def chat(self, messages: list[dict], **params: Any) -> dict:
         self.calls.append((messages, params))
         if self.fail:
             raise BackendError("down")
@@ -22,7 +24,7 @@ class FakeBackend:
         }
 
 
-def make(api_keys=None, fail=False):
+def make(api_keys: list[str] | None = None, fail: bool = False) -> tuple[TestClient, FakeBackend]:
     cfg = Config.model_validate({
         "app": {"system_prompt": "SYS"},
         "server": {"api_keys": api_keys or []},
@@ -32,16 +34,16 @@ def make(api_keys=None, fail=False):
     return TestClient(create_app(cfg, backend=backend)), backend
 
 
-def body(text="hi", **kw):
+def body(text: str = "hi", **kw: Any) -> dict:
     return {"model": "any", "messages": [{"role": "user", "content": text}], **kw}
 
 
-def test_health():
+def test_health() -> None:
     client, _ = make()
     assert client.get("/health").json()["status"] == "ok"
 
 
-def test_chat_prepends_system_prompt():
+def test_chat_prepends_system_prompt() -> None:
     client, backend = make()
     r = client.post("/v1/chat/completions", json=body("вопрос", temperature=0.5))
     assert r.status_code == 200
@@ -53,17 +55,17 @@ def test_chat_prepends_system_prompt():
     assert params["temperature"] == 0.5
 
 
-def test_stream_rejected():
+def test_stream_rejected() -> None:
     client, _ = make()
     assert client.post("/v1/chat/completions", json=body(stream=True)).status_code == 400
 
 
-def test_empty_messages_rejected():
+def test_empty_messages_rejected() -> None:
     client, _ = make()
     assert client.post("/v1/chat/completions", json={"messages": []}).status_code == 422
 
 
-def test_api_key():
+def test_api_key() -> None:
     client, _ = make(api_keys=["secret"])
     assert client.post("/v1/chat/completions", json=body()).status_code == 401
     ok = client.post("/v1/chat/completions", json=body(),
@@ -71,6 +73,6 @@ def test_api_key():
     assert ok.status_code == 200
 
 
-def test_backend_error_is_502():
+def test_backend_error_is_502() -> None:
     client, _ = make(fail=True)
     assert client.post("/v1/chat/completions", json=body()).status_code == 502
