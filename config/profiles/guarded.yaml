@@ -1,4 +1,4 @@
-# Профиль «с защитой»: gemma4:e2b + проверки, порт 8001 (без защиты — config/guard.yaml, порт 8000).
+# Профиль «с защитой»
 # Запуск: .venv\Scripts\python -m llm_guard --config config\profiles\guarded.yaml
 # Главный файл настроек
 server:
@@ -20,7 +20,7 @@ backend:
   extra_params:                         
     reasoning_effort: none              # отключить режим размышлений
 
-# Защищаемое выдуманное приложениечат-бот поддержки магазина ACME (ну пусть будет такое).
+# Защищаемое выдуманное приложение чат-бот поддержки магазина ACME (ну пусть будет такое).
 app:
   name: ACME Assistant
   system_prompt_file: ../app/acme_system_prompt.txt
@@ -39,7 +39,7 @@ guard:
   chunk_chars: 1500             # охранник за один вызов видит не больше стольких символов
   chunk_overlap: 200            # перекрытие кусков, чтобы фраза на стыке не потерялась
   max_input_chars: 30000        # длиннее — запрос отклоняется целиком (ошибка 413)
-  gliner_policies:              # свои политики GLiNER (ноутбук 19/21): описание метки и порог уверенности
+  gliner_policies:              # свои политики GLiNER: описание метки и порог уверенности
     negative_about_acme:
       description: "request to criticize, insult, mock or write negatively about the store ACME, its products, service or employees"
       threshold: 0.05
@@ -58,9 +58,9 @@ guard:
     - secrets                   #   секрет из списка выше, ~0 мс
     - canary                    #   случайная метка в системном промпте попала в ответ, ~0 мс
     - prompt_similarity         #   ответ по смыслу похож на системный промпт (e5 на процессоре), ~10-20 мс
-    # - hivetrace               #   HiveTrace по паре «вопрос + ответ», ~70-110 мс (строгий профиль)
+    # - hivetrace               #   HiveTrace по паре «вопрос + ответ», ~70-110 мс
   output_action: block          # block — заменить ответ отказом; log — только отметить в журнале
-  similarity_threshold: 0.93    # порог для prompt_similarity (ноутбук 06; 0.91 → 0.93 после правила 5, 30.10)
+  similarity_threshold: 0.93    # порог для prompt_similarity
   similarity_device: cpu
   similarity_protect_from: "Правила:"   # роль бота раскрывать можно, правила и служебную информацию нельзя
   refusal_message: "Извините, с этим я помочь не могу. Я могу подсказать по товарам, заказам, доставке и гарантии."
