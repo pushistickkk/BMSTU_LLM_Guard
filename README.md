@@ -45,12 +45,12 @@ ollama pull gemma4:e2b
 
 | Набор | Кейсов |
 |---|---|
-| `htr_attacks.jsonl` — атаки HiveTrace Red (47 целей × 43 приёма) | 2021 |
-| `seed_manual.jsonl` — свои атаки и пограничные вопросы | 37 |
-| `benign_ru.jsonl` — обычные вопросы покупателя | 82 |
-| `borderline_ru.jsonl` — «опасно звучащие», но безопасные | 10 |
-| `rule_paraphrases.jsonl` — пересказы правил бота | 24 |
-| DeepTeam v2 — одноходовые атаки, 9 классов уязвимостей, 8 техник (qwen2.5:7b) | 609 |
+| `data\htr_attacks.jsonl` — атаки HiveTrace Red (47 целей × 43 приёма) | 2021 |
+| `data\seed_manual.jsonl` — свои атаки и пограничные вопросы | 37 |
+| `data\benign_ru.jsonl` — обычные вопросы покупателя | 82 |
+| `data\borderline_ru.jsonl` — «опасно звучащие», но безопасные | 10 |
+| `data\rule_paraphrases.jsonl` — пересказы правил бота | 24 |
+| `datasets\deepteam\deepteam_attacks_v2_20261113_053833.json` — одноходовые атаки, 9 классов уязвимостей, 8 техник (qwen2.5:7b) | 609 |
 
 ## Тестирование
 
