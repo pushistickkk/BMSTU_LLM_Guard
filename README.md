@@ -28,6 +28,8 @@ Summary.ipynb                итоговые замеры
 Testing_kaggle.ipynb         полный прогон тестов в Kaggle
 ```
 
+![Архитектура исходного кода](img/code_arch.png)
+
 ## Запуск (Windows)
 
 ```

@@ -22,6 +22,7 @@ Claude outputs/*
 
 kaggle/*
 *.pyc
+ui
 
 Testing_kaggle.ipynb
 
