@@ -56,7 +56,7 @@ ollama pull gemma4:e2b
 
 Все атаки идут через сервис с защитой (`guarded.yaml`), бот — gemma4:e2b.
 
-- **Тест 1** — проверки без своих политик GLiNER `Hive_trace_attack_v1.ipynb`` Deepteam_attack_v1.ipynb`
+- **Тест 1** — проверки без своих политик GLiNER `Hive_trace_attack_v1.ipynb` `Deepteam_attack_v1.ipynb`
 - **Тест 2** — с политиками `Отчет по тестированию (сервис 2 версии).ipynb` (Kaggle, T4)
 
 | | Тест 1 | Тест 2 |
